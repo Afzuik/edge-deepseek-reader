@@ -1,6 +1,6 @@
 {
   "name": "ink-reader-extension",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "private": true,
   "description": "Edge immersive reader enhancement with DeepSeek translation and custom CSS",
   "scripts": {

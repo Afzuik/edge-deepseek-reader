@@ -104,6 +104,20 @@ async function exerciseReader() {
   expect(body.lastElementChild.textContent === "段落 500" && count === 18, "501 paragraphs and retry");
   button("restore").click();
   expect(body.lastElementChild.textContent === "Paragraph 500", "long article restore");
+
+  body.innerHTML = `<h1>Level one</h1><h2>Level two</h2><h3>Level three</h3>
+    <h4>Level four</h4><h5>Level five</h5><h6>Level six</h6>
+    <p class="cpp-section cpp-topline">Source section</p>
+    <div class="cpp-note cpp-lightgraybackground"><p class="cpp-note-title cpp-bottomline">Optional reading</p>
+      <p>Keep <strong>bold terms</strong> and <code>a = 97;</code> readable.</p></div><hr>`;
+  const style = selector => doc.defaultView.getComputedStyle(body.querySelector(selector));
+  const headingSizes = ["h1", "h2", "h3", "h4", "h5", "h6"].map(tag => parseFloat(style(tag).fontSize));
+  expect(headingSizes.every((size, index) => index === 0 || size < headingSizes[index - 1]), "heading hierarchy");
+  expect(style("h2").borderBottomStyle === "solid", "second-level heading separator");
+  expect(style(".cpp-section").fontWeight === "700" && style(".cpp-section").borderTopStyle === "solid", "source section heading");
+  expect(style(".cpp-note").borderLeftWidth === "4px" && style(".cpp-note").backgroundColor !== "rgba(0, 0, 0, 0)", "source note box");
+  expect(style(".cpp-note-title").borderBottomStyle === "solid", "note title separator");
+  expect(style("strong").fontWeight === "700" && style("hr").height === "1px", "bold text and horizontal rule");
 }
 
 test("Edge reader translation and restoration", () => {

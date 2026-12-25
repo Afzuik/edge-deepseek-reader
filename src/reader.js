@@ -225,26 +225,122 @@
       #contentContainer p, #contentContainer blockquote, #contentContainer figcaption {
         margin-block: 0 ${settings.paragraphSpacing}px !important;
       }
-      #contentContainer ul, #contentContainer ol { margin-block: 0 ${settings.paragraphSpacing}px !important; }
+      #contentContainer ul, #contentContainer ol {
+        margin-block: 0 ${settings.paragraphSpacing}px !important;
+        padding-left: 1.6em !important;
+      }
       #contentContainer li { margin-block: ${Math.round(settings.paragraphSpacing / 3)}px !important; }
+      #contentContainer strong, #contentContainer b { font-weight: 700 !important; }
+      #contentContainer em, #contentContainer i { font-style: italic !important; }
+      #contentContainer mark {
+        padding: 0.08em 0.25em; border-radius: 3px;
+        background: color-mix(in srgb, ${theme.accent} 20%, transparent) !important;
+        color: ${theme.text} !important;
+      }
       #contentContainer h1, #contentContainer h2, #contentContainer h3,
-      #contentContainer h4, #contentContainer h5, #contentContainer h6 {
+      #contentContainer h4, #contentContainer h5, #contentContainer h6,
+      #contentContainer .cpp-section {
         font-family: ${font} !important;
         color: ${theme.text} !important;
+        font-weight: 700 !important;
         line-height: 1.35 !important;
+        text-wrap: balance;
       }
-      #contentContainer h1 { font-size: ${Math.round(settings.fontSize * 1.9)}px !important; margin: 0 0 ${settings.paragraphSpacing * 1.6}px !important; }
-      #contentContainer h2 { font-size: ${Math.round(settings.fontSize * 1.45)}px !important; }
-      #contentContainer h3 { font-size: ${Math.round(settings.fontSize * 1.22)}px !important; }
+      #contentContainer h1 {
+        font-size: ${Math.round(settings.fontSize * 1.9)}px !important;
+        line-height: 1.25 !important;
+        margin: 0 0 1em !important;
+        letter-spacing: -0.02em;
+      }
+      #contentContainer h2 {
+        font-size: ${Math.round(settings.fontSize * 1.55)}px !important;
+        margin: 2em 0 0.85em !important;
+        padding-bottom: 0.35em !important;
+        border-bottom: 1px solid color-mix(in srgb, ${theme.text} 16%, transparent) !important;
+      }
+      #contentContainer h3 {
+        font-size: ${Math.round(settings.fontSize * 1.32)}px !important;
+        margin: 1.8em 0 0.7em !important;
+      }
+      #contentContainer h4 {
+        font-size: ${Math.round(settings.fontSize * 1.16)}px !important;
+        margin: 1.6em 0 0.6em !important;
+      }
+      #contentContainer h5 {
+        font-size: ${Math.round(settings.fontSize * 1.06)}px !important;
+        margin: 1.5em 0 0.55em !important;
+      }
+      #contentContainer h6 {
+        font-size: ${settings.fontSize}px !important;
+        margin: 1.4em 0 0.5em !important;
+        color: ${theme.muted} !important;
+        letter-spacing: 0.02em;
+      }
+      #contentContainer > :is(h1, h2, h3, h4, h5, h6):first-child { margin-top: 0 !important; }
+      #contentContainer .cpp-section {
+        display: block !important;
+        font-size: ${Math.round(settings.fontSize * 1.32)}px !important;
+        margin: 2em 0 1em !important;
+        padding: 0.85em 0 0 !important;
+        border-top: 1px solid color-mix(in srgb, ${theme.text} 18%, transparent) !important;
+      }
+      #contentContainer > .cpp-section:first-child { margin-top: 0 !important; }
       #contentContainer a { color: ${theme.accent} !important; text-underline-offset: 3px; }
+      #contentContainer hr {
+        height: 1px !important;
+        margin: 2.5em 0 !important;
+        border: 0 !important;
+        background: color-mix(in srgb, ${theme.text} 18%, transparent) !important;
+      }
       #contentContainer pre {
+        margin: 1.4em 0 !important;
         background: ${theme.code} !important; color: ${theme.text} !important;
+        border: 1px solid color-mix(in srgb, ${theme.text} 10%, transparent) !important;
         border-radius: 8px; padding: 18px !important; overflow: auto;
         line-height: 1.55 !important; tab-size: 4;
       }
-      #contentContainer code { background: ${theme.code} !important; color: ${theme.text} !important; border-radius: 4px; }
-      #contentContainer pre code { padding: 0 !important; background: transparent !important; }
-      #contentContainer blockquote { border-left: 3px solid ${theme.accent} !important; padding-left: 1em !important; }
+      #contentContainer code {
+        padding: 0.12em 0.35em; border-radius: 4px;
+        background: ${theme.code} !important; color: ${theme.text} !important;
+        font-family: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace !important;
+        font-size: 0.88em !important;
+      }
+      #contentContainer pre code { padding: 0 !important; background: transparent !important; font-size: 0.9em !important; }
+      #contentContainer :is(blockquote, .cpp-note, div.note, aside.note, .callout, .admonition, [role="note"]) {
+        --ink-callout-accent: ${theme.accent};
+        --ink-callout-background: color-mix(in srgb, ${theme.text} 4%, ${theme.surface});
+        box-sizing: border-box !important;
+        display: block !important;
+        margin: 1.6em 0 !important;
+        padding: 18px 22px !important;
+        border: 1px solid color-mix(in srgb, ${theme.text} 14%, transparent) !important;
+        border-left: 4px solid var(--ink-callout-accent) !important;
+        border-radius: 10px !important;
+        background: var(--ink-callout-background) !important;
+        color: ${theme.text} !important;
+      }
+      #contentContainer .cpp-note.cpp-lightgreenbackground {
+        --ink-callout-accent: #4b9660;
+        --ink-callout-background: color-mix(in srgb, #4b9660 9%, ${theme.surface});
+      }
+      #contentContainer .cpp-note.cpp-lightredbackground {
+        --ink-callout-accent: #c65b5b;
+        --ink-callout-background: color-mix(in srgb, #c65b5b 9%, ${theme.surface});
+      }
+      #contentContainer .cpp-note.cpp-lightpurplebackground {
+        --ink-callout-accent: #9270b8;
+        --ink-callout-background: color-mix(in srgb, #9270b8 9%, ${theme.surface});
+      }
+      #contentContainer :is(.cpp-note-title, .callout-title, .admonition-title) {
+        margin: 0 0 14px !important;
+        padding: 0 0 10px !important;
+        border-bottom: 1px solid color-mix(in srgb, ${theme.text} 14%, transparent) !important;
+        font-size: ${Math.round(settings.fontSize * 1.06)}px !important;
+        font-weight: 700 !important;
+        line-height: 1.4 !important;
+      }
+      #contentContainer :is(blockquote, .cpp-note, div.note, aside.note, .callout, .admonition, [role="note"]) > :first-child { margin-top: 0 !important; }
+      #contentContainer :is(blockquote, .cpp-note, div.note, aside.note, .callout, .admonition, [role="note"]) > :last-child { margin-bottom: 0 !important; }
       #contentContainer img { max-width: 100% !important; height: auto; }
       #contentContainer .ink-original { color: ${theme.muted} !important; }
       #contentContainer .ink-original * { color: ${theme.muted} !important; }
