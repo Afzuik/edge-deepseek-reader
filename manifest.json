@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "墨读 · DeepSeek 阅读助手",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "为 Edge 原生阅读器添加 DeepSeek 翻译、双语对照、阅读主题、排版控制和自定义 CSS。",
   "permissions": ["tabs", "debugger", "storage"],
   "host_permissions": ["https://api.deepseek.com/*"],

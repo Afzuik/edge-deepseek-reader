@@ -5,8 +5,8 @@
 ## 功能
 
 - DeepSeek 全文翻译：按段落分批请求、显示进度、支持取消和重新翻译
-- 双语对照与原文恢复
-- 保留行内代码、加粗、链接等 HTML 结构
+- 双语对照与原文恢复，列表中的译文与原文共用一个项目符号
+- 翻译链接、加粗等嵌套标签中的文字，保留行内代码与链接地址
 - 字号、行间距、段落间距、正文宽度调整
 - 系统字体、宋体、黑体、楷体和自定义 `font-family`
 - 米白、纯白、羊皮纸、护眼绿和深色主题
@@ -52,6 +52,7 @@ git clone https://github.com/Afzuik/edge-deepseek-reader.git
 
 ```bash
 npm run check
+npm test
 npm run build
 ```
 
@@ -63,6 +64,12 @@ npm run build
 4. 根据需要调整排版、主题或自定义 CSS，点击“翻译全文”。
 
 如需从英文翻译成中文，建议先通过 Edge 原生翻译菜单显示英文原文，避免对 Edge 的机器翻译结果进行二次翻译。
+
+### 译文检查与恢复
+
+从旧版升级时，在 `edge://extensions` 中重新加载扩展，然后刷新已打开的阅读器页面。若 Edge 自带翻译已改变代码位置，墨读会尝试按正文空位恢复行内代码。无法确定位置时，建议先在 Edge 选择“显示原文”，再从原始文章重新进入阅读器。
+
+若响应漏段、错置标记，或中译时仍有整段英文，墨读会把可疑段落再提交一次。这可能产生额外的 API 用量。再次失败的段落保留原文，面板会报告数量。点击“恢复原文”可撤销本次翻译。
 
 ### 自定义 CSS
 
@@ -98,8 +105,11 @@ API Key 仅保存在扩展的 `chrome.storage.local` 中，不会随源码上传
 
 ```bash
 npm run check
+npm test
 npm run build
 ```
+
+`npm test` 使用独立的 Edge 临时配置和模拟 API 响应，无需 API Key。可通过环境变量 `EDGE_BIN` 指定 Edge 可执行文件。
 
 项目无运行时 npm 依赖。主要文件：
 
@@ -111,7 +121,9 @@ src/reader.css      面板样式
 scripts/build.js    构建到 dist/
 ```
 
-已在 Edge 原生阅读器的 LearnCpp 文章页验证主题、字号、间距、自定义 CSS、DeepSeek 错误处理，以及模拟成功响应下的双语翻译与原文恢复。有效 API Key 的真实译文需要在配置个人 Key 后验证。
+v1.0.1 在 Edge 沉浸式阅读器中使用 DeepSeek API 实测了 [LearnCpp 第 0.2 节](https://www.learncpp.com/cpp-tutorial/introduction-to-programming-languages/)。面板报告 85 段译出，抽查了双语列表、链接文字、加粗术语及行内代码的位置。测试中的 C++ 表达式 `a = b * 2 + 5;` 在原文和译文中均显示在对应句内。
+
+自动化测试另行覆盖漏段重试、错误标记、双语切换、恢复原文和 501 段长文。
 
 ## 许可证
 

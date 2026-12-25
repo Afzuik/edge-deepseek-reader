@@ -2,6 +2,10 @@
   const configuration = window.__INK_READER_CONFIG__;
   delete window.__INK_READER_CONFIG__;
   if (!configuration) return;
+  if (window.InkReader && window.InkReader.protocol !== 2) {
+    alert("墨读已更新，请刷新这个阅读器页面，再点击扩展图标。");
+    return;
+  }
   if (window.InkReader) {
     window.InkReader.update(configuration);
     window.InkReader.open();
@@ -35,7 +39,6 @@
     hasApiKey: configuration.hasApiKey,
     records: new Map(),
     activeRequest: null,
-    failedBlocks: 0,
     translatedBlocks: 0
   };
 
@@ -245,7 +248,7 @@
       #contentContainer img { max-width: 100% !important; height: auto; }
       #contentContainer .ink-original { color: ${theme.muted} !important; }
       #contentContainer .ink-original * { color: ${theme.muted} !important; }
-      #contentContainer .ink-translation { border-left: 3px solid ${theme.accent} !important; padding-left: 14px !important; }
+      #contentContainer .ink-translation { display: block !important; margin-top: 0.35em; border-left: 3px solid ${theme.accent} !important; padding-left: 14px !important; }
       ${settings.customCss}
     `;
     let topArticleStyle = document.getElementById("ink-reader-top-style");
@@ -275,108 +278,152 @@
     persist();
   }
 
-  const BLOCK_SELECTOR = "h1,h2,h3,h4,h5,h6,p,li,blockquote,figcaption,td,th";
+  const BLOCK_SELECTOR = "h1,h2,h3,h4,h5,h6,p,li,blockquote,figcaption,td,th,dt,dd,caption";
+  const EXCLUDED = "pre,script,style,noscript,template,iframe,video,audio,[hidden]";
+  const PROTECTED = EXCLUDED + ',code,kbd,samp,var,math,svg,img,picture,br,hr,[translate="no"],.notranslate';
+  const MARKER = /\{\{(OPEN|CLOSE|CODE|KEEP)_(\d+)\}\}/g;
 
-  function tokenizeBlock(element) {
-    const placeholders = new Map();
+  // Edge sometimes puts all the prose in <font _mstmutation> and moves
+  // inline code after it. Only repair gaps when the mapping is unambiguous.
+  function repairCodeGaps(text, codes) {
+    const gaps = /(?<=[^\s.?!]) {2,}(?=\S)| (?=[).,;:!?。，）])|(?<=[:：])(?=[.。])|(?<=\b(?:write|type|enter|use|put|add|insert|specify)) (?=(?:in|on|into|as|to)\b)/gi;
+    if ((text.match(gaps) || []).length !== codes.length) return null;
     let index = 0;
-    let text = "";
-    for (const node of element.childNodes) {
+    return text.replace(gaps, (space, offset) => {
+      const beforePunctuation = /^[).,;:!?。，）]/.test(text.slice(offset + space.length));
+      return (space ? " " : "") + codes[index++] + (beforePunctuation ? "" : " ");
+    });
+  }
+
+  function tokenizeBlock(nodes) {
+    const templates = [];
+    function encode(node) {
       if (node.nodeType === Node.TEXT_NODE) {
-        text += node.textContent;
-      } else if (node.nodeType === Node.ELEMENT_NODE) {
-        const token = `{{DSR_${index++}}}`;
-        placeholders.set(token, node.outerHTML);
-        text += token;
+        return node.data.replace(MARKER, (literal) => {
+          const id = templates.push(articleDocument.createTextNode(literal)) - 1;
+          return `{{KEEP_${id}}}`;
+        });
+      }
+      const id = templates.push(node) - 1;
+      if (node.nodeType !== Node.ELEMENT_NODE || node.matches(PROTECTED) || !node.textContent.trim()) {
+        return node.nodeName === "CODE" ? `{{CODE_${id}}}` : `{{KEEP_${id}}}`;
+      }
+      const inner = [...node.childNodes].map(encode).join("");
+      if (node.matches("font[_mstmutation],font[_msthash]")) return inner;
+      return `{{OPEN_${id}}}${inner}{{CLOSE_${id}}}`;
+    }
+
+    let text = nodes.map(encode).join("");
+    let detached;
+    const tail = text.match(/(?:\s*\{\{CODE_\d+\}\})+\s*$/);
+    if (tail && tail.index > 0) {
+      const prose = text.slice(0, tail.index);
+      const codes = tail[0].match(MARKER);
+      const edgeWrapper = nodes.some((node) => node.matches?.("font[_mstmutation],font[_msthash]"));
+      if (edgeWrapper || (/[.!?。！？]$/.test(prose) && tail[0].startsWith("{{"))) {
+        const repaired = repairCodeGaps(prose, codes);
+        if (repaired) text = repaired;
+        else if (edgeWrapper) detached = codes;
       }
     }
-    return { text, placeholders };
+    return { text, templates, detached };
   }
 
   function extractBlocks() {
     restoreTranslations(false);
     const container = articleDocument.querySelector("#contentContainer") || articleDocument.body;
-    const elements = [...container.querySelectorAll(BLOCK_SELECTOR)].filter((element) => {
-      if (element.querySelector(BLOCK_SELECTOR)) return false;
-      if (element.closest("pre,script,style,noscript,.ink-translation")) return false;
-      return element.textContent.trim().length > 1;
-    });
     const blocks = [];
-    elements.forEach((element, index) => {
-      const id = `block-${index}`;
-      const tokenized = tokenizeBlock(element);
-      if (!tokenized.text.trim()) return;
-      state.records.set(id, {
-        id,
-        element,
-        originalHtml: element.innerHTML,
-        placeholders: tokenized.placeholders,
-        translatedHtml: "",
-        translationNode: null
-      });
-      blocks.push({ id, text: tokenized.text });
-    });
+    function addRun(nodes) {
+      if (!nodes.length) return;
+      const { text, templates, detached } = tokenizeBlock(nodes);
+      if (!/\p{L}/u.test(text.replace(MARKER, ""))) return;
+      const id = `block-${blocks.length}`;
+      state.records.set(id, { nodes, templates, text, translation: null, wrapper: null });
+      blocks.push({ id, text, detached });
+    }
+    for (const element of container.querySelectorAll(BLOCK_SELECTOR)) {
+      if (element.closest(PROTECTED)) continue;
+      // Keep nested paragraphs and sublists independent of their parent's prose.
+      let run = [];
+      for (const node of element.childNodes) {
+        if (node.nodeType === Node.ELEMENT_NODE &&
+            (node.matches(EXCLUDED) || node.matches(BLOCK_SELECTOR) || node.querySelector(BLOCK_SELECTOR))) {
+          addRun(run);
+          run = [];
+        } else {
+          run.push(node);
+        }
+      }
+      addRun(run);
+    }
     return blocks;
   }
 
-  function escapeHtml(text) {
-    return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
-  }
-
-  function translatedHtml(record, translatedText) {
-    for (const token of record.placeholders.keys()) {
-      if (translatedText.split(token).length !== 2) throw new Error("占位符数量不一致");
+  // Only local DOM nodes can introduce markup. Model output is always text.
+  function renderText(record, text) {
+    const fragment = articleDocument.createDocumentFragment();
+    let parent = fragment;
+    let start = 0;
+    for (const match of text.matchAll(MARKER)) {
+      if (match.index > start) parent.append(text.slice(start, match.index));
+      const [, kind, id] = match;
+      const template = record.templates[id];
+      if (kind === "CLOSE") {
+        parent = parent.parentNode;
+      } else {
+        const node = template.cloneNode(kind !== "OPEN");
+        parent.append(node);
+        if (kind === "OPEN") parent = node;
+      }
+      start = match.index + match[0].length;
     }
-    const escaped = escapeHtml(translatedText);
-    return escaped.replace(/\{\{DSR_\d+\}\}/g, (token) => record.placeholders.get(token) || token);
+    if (start < text.length) parent.append(text.slice(start));
+    return fragment;
   }
 
   function displayRecord(record) {
-    if (!record.translatedHtml) return;
-    record.translationNode?.remove();
-    record.translationNode = null;
-    record.element.classList.remove("ink-original", "ink-translation");
+    if (!record.translation) return;
+    const translated = renderText(record, record.translation);
+    if (!record.wrapper) {
+      record.wrapper = articleDocument.createElement("span");
+      record.wrapper.translate = false;
+      record.nodes[0].before(record.wrapper);
+      for (const node of record.nodes) node.remove();
+    }
     if (state.settings.bilingual) {
-      record.element.innerHTML = record.originalHtml;
-      record.element.classList.add("ink-original");
-      const translation = record.element.cloneNode(false);
-      translation.removeAttribute("id");
-      translation.classList.add("ink-translation");
-      translation.innerHTML = record.translatedHtml;
+      const original = articleDocument.createElement("span");
+      original.className = "ink-original";
+      original.append(renderText(record, record.text));
+      const translation = articleDocument.createElement("span");
+      translation.className = "ink-translation";
+      translation.append(translated);
       translation.querySelectorAll("[id]").forEach((element) => element.removeAttribute("id"));
-      record.element.after(translation);
-      record.translationNode = translation;
+      record.wrapper.replaceChildren(original, translation);
     } else {
-      record.element.innerHTML = record.translatedHtml;
+      record.wrapper.replaceChildren(translated);
     }
   }
 
   function applyTranslations(translations) {
-    let applied = 0;
-    for (const translation of translations) {
-      const record = state.records.get(translation.id);
-      if (!record) continue;
-      try {
-        record.translatedHtml = translatedHtml(record, translation.text);
-        displayRecord(record);
-        applied += 1;
-      } catch {
-        state.failedBlocks += 1;
-      }
+    for (const { id, text } of translations) {
+      const record = state.records.get(id);
+      if (!record || record.translation) continue;
+      record.translation = text;
+      displayRecord(record);
+      state.translatedBlocks += 1;
     }
-    state.translatedBlocks += applied;
-    restoreButton.disabled = ![...state.records.values()].some((record) => record.translatedHtml);
-    applyStyles();
+    restoreButton.disabled = !state.translatedBlocks;
   }
 
   function restoreTranslations(showStatus = true) {
+    if (state.activeRequest) {
+      send({ type: "cancel", requestId: state.activeRequest });
+      finishTranslation();
+    }
     for (const record of state.records.values()) {
-      record.translationNode?.remove();
-      record.element.innerHTML = record.originalHtml;
-      record.element.classList.remove("ink-original", "ink-translation");
+      record.wrapper?.replaceWith(...record.nodes);
     }
     state.records.clear();
-    state.failedBlocks = 0;
     state.translatedBlocks = 0;
     restoreButton.disabled = true;
     if (showStatus) setStatus("已恢复为本次翻译前的正文。Edge 自带翻译的内容也会恢复到点击翻译时的状态。");
@@ -398,7 +445,7 @@
     progress.hidden = false;
     progressBar.style.width = "0%";
     setStatus(`准备翻译 ${blocks.length} 个段落…`);
-    send({ type: "translate", requestId: state.activeRequest, blocks, settings: state.settings });
+    if (!send({ type: "translate", requestId: state.activeRequest, blocks, settings: state.settings })) finishTranslation();
   }
 
   function finishTranslation() {
@@ -414,11 +461,12 @@
     } else if (message.type === "translation-partial") {
       applyTranslations(message.translations);
       progressBar.style.width = `${Math.round((message.completed / message.total) * 100)}%`;
-      setStatus(`已翻译 ${message.completed} / ${message.total} 段`);
+      setStatus(`已处理 ${message.completed} / ${message.total} 段`);
     } else if (message.type === "translation-complete") {
       finishTranslation();
-      const failure = state.failedBlocks ? `，${state.failedBlocks} 段因格式变化保留原文` : "";
-      setStatus(`翻译完成，共 ${state.translatedBlocks} 段${failure}。`);
+      const unchanged = message.unchanged ? `，${message.unchanged} 段无需改动` : "";
+      const failure = message.failed ? `，${message.failed} 段重试后仍未通过检查，已保留原文` : "";
+      setStatus(`已翻译 ${state.translatedBlocks} 段${unchanged}${failure}。`, Boolean(message.failed));
     } else if (message.type === "translation-error" || message.type === "translation-cancelled") {
       finishTranslation();
       setStatus(message.message, message.type === "translation-error");
@@ -480,6 +528,7 @@
   });
 
   window.InkReader = {
+    protocol: 2,
     open,
     receive,
     update(nextConfiguration) {
