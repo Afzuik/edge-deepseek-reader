@@ -1,0 +1,24 @@
+{
+  "manifest_version": 3,
+  "name": "墨读 · DeepSeek 阅读助手",
+  "version": "1.0.0",
+  "description": "为 Edge 原生阅读器添加 DeepSeek 翻译、双语对照、阅读主题、排版控制和自定义 CSS。",
+  "permissions": ["tabs", "debugger", "storage"],
+  "host_permissions": ["https://api.deepseek.com/*"],
+  "background": {
+    "service_worker": "src/background.js"
+  },
+  "action": {
+    "default_title": "打开墨读（请在 Edge 阅读器页面使用）",
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "32": "icons/icon-32.png"
+    }
+  },
+  "icons": {
+    "16": "icons/icon-16.png",
+    "32": "icons/icon-32.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  }
+}
