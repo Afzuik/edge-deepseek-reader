@@ -1,5 +1,7 @@
 dist/
+release/
 ink-reader-edge.zip
 node_modules/
+*.pem
 .DS_Store
 *.log

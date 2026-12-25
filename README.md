@@ -15,6 +15,25 @@
 
 ## 安装
 
+### 使用 GitHub Release 安装包
+
+前往 [Releases](https://github.com/Afzuik/edge-deepseek-reader/releases/latest)，下载对应版本的安装包。
+
+**CRX 安装包：**
+
+1. 下载 `ink-reader-v*.crx`。
+2. 打开 `edge://extensions`，开启“开发人员模式”。
+3. 将 CRX 文件拖入扩展管理页，并确认安装。
+
+浏览器可能拦截来自第三方站点的 CRX。如果遇到限制，请使用下面的 ZIP 安装方式；要获得扩展商店的点击即装体验，需要上架 Microsoft Edge 加载项。
+
+**ZIP 安装包：**
+
+1. 下载并解压 `ink-reader-v*.zip`。
+2. 打开 `edge://extensions`，开启“开发人员模式”。
+3. 点击“加载解压缩的扩展”，选择解压后的目录。
+4. 在扩展菜单中将“墨读 · DeepSeek 阅读助手”固定到工具栏。
+
 ### 从源码安装
 
 需要 Git；只有重新构建安装包时才需要 Node.js 20 或更高版本。
